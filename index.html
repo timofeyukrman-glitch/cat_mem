@@ -405,7 +405,21 @@
             }
 
             if (!video.paused && !video.ended) {
-                hiddenCtx.drawImage(video, 0, 0, COLS, rows);
+                const targetAspect = canvas.width / canvas.height;
+                const videoAspect = video.videoWidth / video.videoHeight;
+
+                let sx = 0, sy = 0, sw = video.videoWidth, sh = video.videoHeight;
+                if (videoAspect > targetAspect) {
+                    // Видео шире экрана — режем бока
+                    sw = video.videoHeight * targetAspect;
+                    sx = (video.videoWidth - sw) / 2;
+                } else {
+                    // Видео выше/квадратнее экрана (как на фото) — режем верх и низ
+                    sh = video.videoWidth / targetAspect;
+                    sy = (video.videoHeight - sh) / 2;
+                }
+
+                hiddenCtx.drawImage(video, sx, sy, sw, sh, 0, 0, COLS, rows);
                 const frameData = hiddenCtx.getImageData(0, 0, COLS, rows).data;
 
                 ctx.fillStyle = '#000';
