@@ -184,7 +184,8 @@
     const videoListEl = document.getElementById('videoList');
     const videoStatusEl = document.getElementById('videoStatus');
     const copyShareBtn = document.getElementById('copyShareBtn');
-
+    const params = new URLSearchParams(window.location.search);
+    const isLocked = params.get("lock") === "1" || params.get("only") === "1";
     const hiddenCanvas = document.createElement('canvas');
     const hiddenCtx = hiddenCanvas.getContext('2d', { willReadFrequently: true });
 
@@ -204,10 +205,12 @@
     function buildShareUrl(key) {
         const url = new URL(window.location.href);
         url.searchParams.set("v", key);
+        if (isLocked) url.searchParams.set("lock", "1");
         return url.toString();
     }
 
     function selectVideo(chosen, updateUrl = false) {
+        if (isLocked && window.lockedVideoKey && chosen.key !== window.lockedVideoKey) return;
         currentVideo = chosen;
         video.src = chosen.path;
         video.load();
@@ -322,6 +325,11 @@
         }
 
         selectVideo(chosen, false);
+        if (isLocked) {
+            window.__lockedVideoKey = chosen.key;
+            if (videoPanel) videoPanel.style.display = "none";
+            if (videoListEl) videoListEl.style.display = "none";
+        }
     }
 
     copyShareBtn.addEventListener("click", async () => {
