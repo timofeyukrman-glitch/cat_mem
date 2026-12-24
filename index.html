@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>For You ❤️</title>
+    <style>
+        body {
+            margin: 0;
+            background: #050505;
+            color: #00ff66;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Consolas', 'Courier New', monospace;
+            text-align: center;
+        }
+        #intro {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 20px;
+        }
+        .heart {
+            font-size: 64px;
+            animation: pulse 1.2s infinite;
+            text-shadow: 0 0 20px #ff2a55;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.18); }
+        }
+        #greeting {
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            min-height: 32px;
+        }
+        #startBtn {
+            background: transparent;
+            color: #00ff66;
+            border: 2px solid #00ff66;
+            padding: 12px 28px;
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 0 12px rgba(0, 255, 102, 0.25);
+        }
+        #startBtn:hover {
+            background: #00ff66;
+            color: #000;
+            box-shadow: 0 0 20px rgba(0, 255, 102, 0.6);
+        }
+	canvas {
+		width: 100vw;
+		height: 100vh;
+		object-fit: contain;
+		display: none;
+    		cursor: pointer;
+    		background: #000;
+}
+    </style>
+</head>
+<body>
+
+<div id="intro">
+    <div class="heart">❤️</div>
+    <div id="greeting"></div>
+    <button id="startBtn">[ ЗАПУСТИТЬ ]</button>
+</div>
+   <div id="rotateHint" style="display:none; position:fixed; inset:0; background:#000; color:#fff; z-index:999; flex-direction:column; align-items:center; justify-content:center; gap:12px; font-family:monospace; text-align:center; padding:24px;">
+  <div style="font-size:28px;">↻</div>
+  <div>Поверните телефон горизонтально</div>
+</div>
+<canvas id="asciiCanvas"></canvas>
+<!-- Файл video.mp4 должен лежать рядом с index.html -->
+<video id="sourceVideo" src="video2.mp4" playsinline loop style="display:none;"></video>
+
+<script>
+    // Впиши сюда имя друга
+    const FRIEND_NAME = "Мамы)"; 
+    const greetingText = `> Для ${FRIEND_NAME} ...`;
+
+    const greetingEl = document.getElementById('greeting');
+    const startBtn = document.getElementById('startBtn');
+    const intro = document.getElementById('intro');
+    const video = document.getElementById('sourceVideo');
+    const canvas = document.getElementById('asciiCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const hiddenCanvas = document.createElement('canvas');
+    const hiddenCtx = hiddenCanvas.getContext('2d', { willReadFrequently: true });
+
+    const ASCII_CHARS = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B$";
+    const COLS = 300;
+    const CHAR_W = 10;
+    const CHAR_H = 16;
+
+    // Эффект печати текста на заставке
+    let i = 0;
+    function typeText() {
+        if (i < greetingText.length) {
+            greetingEl.textContent += greetingText.charAt(i);
+            i++;
+            setTimeout(typeText, 90);
+        }
+    }
+    typeText();
+
+const rotateHint = document.getElementById('rotateHint');
+let waitingForRotate = false;
+
+function isMobilePortrait() {
+    return window.matchMedia('(max-width: 900px) and (orientation: portrait)').matches;
+}
+
+async function launchAsciiPlayer() {
+    rotateHint.style.display = 'none';
+    intro.style.display = 'none';
+    canvas.style.display = 'block';
+
+    if (canvas.requestFullscreen) {
+        try { await canvas.requestFullscreen(); } catch (e) {}
+    }
+
+    video.play().catch(err => console.error(err));
+    requestAnimationFrame(render);
+}
+
+startBtn.addEventListener('click', () => {
+    if (isMobilePortrait()) {
+        waitingForRotate = true;
+        rotateHint.style.display = 'flex';
+        return;
+    }
+    launchAsciiPlayer();
+});
+
+window.addEventListener('orientationchange', () => {
+    if (!waitingForRotate) return;
+    setTimeout(() => {
+        if (!isMobilePortrait()) {
+            waitingForRotate = false;
+            launchAsciiPlayer();
+        }
+    }, 250);
+});
+
+    canvas.addEventListener('click', () => {
+        if (video.paused) video.play();
+        else video.pause();
+    });
+
+    function render() {
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+            const aspect = video.videoHeight / video.videoWidth;
+            const rows = Math.floor(COLS * aspect * (CHAR_W / CHAR_H));
+
+	if (hiddenCanvas.width !== COLS || hiddenCanvas.height !== rows) {
+                hiddenCanvas.width = COLS;
+                hiddenCanvas.height = rows;
+                canvas.width = COLS * CHAR_W;
+                canvas.height = rows * CHAR_H;
+            }
+
+            if (!video.paused && !video.ended) {
+                hiddenCtx.drawImage(video, 0, 0, COLS, rows);
+                const frameData = hiddenCtx.getImageData(0, 0, COLS, rows).data;
+
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.font = `bold ${CHAR_H}px monospace`;
+                ctx.textBaseline = 'top';
+
+                for (let y = 0; y < rows; y++) {
+                    for (let x = 0; x < COLS; x++) {
+                        const idx = (y * COLS + x) * 4;
+                        const r = frameData[idx];
+                        const g = frameData[idx + 1];
+                        const b = frameData[idx + 2];
+
+                        const rawLum = 0.299 * r + 0.587 * g + 0.114 * b;
+                        const brightness = Math.min(255, Math.pow(rawLum / 255, 0.8) * 255);
+                        if (brightness < 8) continue;
+
+                        const charIdx = Math.floor((brightness / 255) * (ASCII_CHARS.length - 1));
+                        ctx.fillStyle = `rgb(${r},${g},${b})`;
+                        ctx.fillText(ASCII_CHARS[charIdx], x * CHAR_W, y * CHAR_H);
+                    }
+                }
+            }
+        }
+        requestAnimationFrame(render);
+    }
+</script>
+</body>
+</html>
