@@ -58,14 +58,86 @@
             color: #000;
             box-shadow: 0 0 20px rgba(0, 255, 102, 0.6);
         }
-	canvas {
-		width: 100vw;
-		height: 100vh;
-		object-fit: contain;
-		display: none;
-    		cursor: pointer;
-    		background: #000;
-}
+        canvas {
+            width: 100vw;
+            height: 100vh;
+            object-fit: contain;
+            display: none;
+            cursor: pointer;
+            background: #000;
+        }
+        #videoPanel {
+            position: fixed;
+            bottom: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            font-size: 12px;
+            pointer-events: none;
+        }
+        #videoPanel > * {
+            pointer-events: auto;
+        }
+        #videoList {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center;
+            max-width: 92vw;
+        }
+        .vid-btn {
+            background: rgba(0, 0, 0, 0.85);
+            color: #00ff66;
+            border: 1px solid rgba(0, 255, 102, 0.4);
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 12px;
+            transition: all 0.15s;
+        }
+        .vid-btn:hover {
+            border-color: #00ff66;
+            background: rgba(0, 255, 102, 0.15);
+        }
+        .vid-btn.active {
+            background: #00ff66;
+            color: #000;
+            font-weight: bold;
+            border-color: #00ff66;
+        }
+        .meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+        }
+        #videoStatus {
+            background: rgba(0, 0, 0, 0.78);
+            border: 1px solid rgba(0, 255, 102, 0.35);
+            padding: 4px 10px;
+            border-radius: 6px;
+        }
+        #copyShareBtn {
+            background: rgba(0, 0, 0, 0.86);
+            color: #00ff66;
+            border: 1px solid #00ff66;
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 12px;
+        }
+        #copyShareBtn:hover {
+            background: #00ff66;
+            color: #000;
+        }
     </style>
 </head>
 <body>
@@ -75,18 +147,32 @@
     <div id="greeting"></div>
     <button id="startBtn">[ ЗАПУСТИТЬ ]</button>
 </div>
-   <div id="rotateHint" style="display:none; position:fixed; inset:0; background:#000; color:#fff; z-index:999; flex-direction:column; align-items:center; justify-content:center; gap:12px; font-family:monospace; text-align:center; padding:24px;">
-  <div style="font-size:28px;">↻</div>
-  <div>Поверните телефон горизонтально</div>
+
+<div id="rotateHint" style="display:none; position:fixed; inset:0; background:#000; color:#fff; z-index:999; flex-direction:column; align-items:center; justify-content:center; gap:12px; font-family:monospace; text-align:center; padding:24px;">
+    <div style="font-size:28px;">↻</div>
+    <div>Поверните телефон горизонтально</div>
 </div>
+
 <canvas id="asciiCanvas"></canvas>
-<!-- Файл video.mp4 должен лежать рядом с index.html -->
-<video id="sourceVideo" src="video2.mp4" playsinline loop style="display:none;"></video>
+<video id="sourceVideo" playsinline loop style="display:none;"></video>
+
+<div id="videoPanel">
+    <div id="videoList"></div>
+    <div class="meta-row">
+        <span id="videoStatus">поиск видео...</span>
+        <button id="copyShareBtn" type="button">Копировать ссылку</button>
+    </div>
+</div>
 
 <script>
-    // Впиши сюда имя друга
-    const FRIEND_NAME = "Анюты)"; 
+    const FRIEND_NAME = "Анюты)";
     const greetingText = `> Для ${FRIEND_NAME} ...`;
+
+    const REPO_OWNER = "timofeyukman-glitch";
+    const REPO_NAME = "cat_mem";
+    const VIDEO_FOLDER = "videos";
+    const VIDEO_EXTS = ["mp4", "mov", "webm", "m4v"];
+    const FALLBACK_NAMES = ["first", "second", "third", "fourth", "fifth", "video"];
 
     const greetingEl = document.getElementById('greeting');
     const startBtn = document.getElementById('startBtn');
@@ -94,6 +180,10 @@
     const video = document.getElementById('sourceVideo');
     const canvas = document.getElementById('asciiCanvas');
     const ctx = canvas.getContext('2d');
+    const videoPanel = document.getElementById('videoPanel');
+    const videoListEl = document.getElementById('videoList');
+    const videoStatusEl = document.getElementById('videoStatus');
+    const copyShareBtn = document.getElementById('copyShareBtn');
 
     const hiddenCanvas = document.createElement('canvas');
     const hiddenCtx = hiddenCanvas.getContext('2d', { willReadFrequently: true });
@@ -102,6 +192,147 @@
     const COLS = 300;
     const CHAR_W = 10;
     const CHAR_H = 16;
+
+    let availableVideos = [];
+    let currentVideo = null;
+
+    function baseKey(name) {
+        return name.replace(/\.[^.]+$/, "");
+    }
+
+    function buildShareUrl(key) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("v", key);
+        return url.toString();
+    }
+
+    function selectVideo(chosen, updateUrl = false) {
+        currentVideo = chosen;
+        video.src = chosen.path;
+        video.load();
+
+        const shareUrl = buildShareUrl(chosen.key);
+        videoStatusEl.textContent = `видео: ${chosen.file}${availableVideos.length ? ` (${availableVideos.length} в архиве)` : ""}`;
+        copyShareBtn.dataset.url = shareUrl;
+
+        if (updateUrl) {
+            history.replaceState(null, "", shareUrl);
+        }
+
+        document.querySelectorAll(".vid-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.path === chosen.path);
+        });
+    }
+
+    function renderVideoButtons() {
+        videoListEl.innerHTML = "";
+        if (!availableVideos.length) return;
+
+        availableVideos.forEach((vid, idx) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "vid-btn";
+            btn.dataset.path = vid.path;
+            btn.textContent = `${idx + 1}. ${vid.key}`;
+            btn.addEventListener("click", () => selectVideo(vid, true));
+            videoListEl.appendChild(btn);
+        });
+    }
+
+    async function fetchRepoVideos() {
+        try {
+            const apiUrl = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${VIDEO_FOLDER}`;
+            const res = await fetch(apiUrl, { cache: "no-store" });
+            if (!res.ok) return [];
+            const items = await res.json();
+            if (!Array.isArray(items)) return [];
+            return items
+                .filter(it => it.type === "file")
+                .filter(it => VIDEO_EXTS.some(ext => it.name.toLowerCase().endsWith("." + ext)))
+                .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }))
+                .map(it => ({ file: it.name, key: baseKey(it.name), path: `${VIDEO_FOLDER}/${it.name}` }));
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function probeVideo(path) {
+        return new Promise(resolve => {
+            const probe = document.createElement("video");
+            probe.preload = "metadata";
+            probe.muted = true;
+            const finish = (ok) => {
+                probe.removeAttribute("src");
+                probe.load();
+                resolve(ok);
+            };
+            probe.onloadedmetadata = () => finish(true);
+            probe.onerror = () => finish(false);
+            probe.src = path;
+        });
+    }
+
+    function matchRequested(list, raw) {
+        if (!raw) return null;
+        const clean = decodeURIComponent(raw).trim().toLowerCase();
+        const noExt = clean.replace(/\.[^.]+$/, "");
+        let found = list.find(v => v.file.toLowerCase() === clean || v.key.toLowerCase() === noExt);
+        if (found) return found;
+        if (/^\d+$/.test(noExt)) {
+            const idx = Number(noExt) - 1;
+            if (idx >= 0 && idx < list.length) return list[idx];
+        }
+        return null;
+    }
+
+    async function resolveSourceVideo() {
+        const params = new URLSearchParams(window.location.search);
+        const requested = params.get("v") || params.get("video") || "";
+
+        availableVideos = await fetchRepoVideos();
+
+        if (!availableVideos.length) {
+            for (const name of FALLBACK_NAMES) {
+                for (const ext of VIDEO_EXTS) {
+                    const candidate = `${VIDEO_FOLDER}/${name}.${ext}`;
+                    if (await probeVideo(candidate)) {
+                        availableVideos.push({ file: `${name}.${ext}`, key: name, path: candidate });
+                        break;
+                    }
+                }
+            }
+        }
+
+        renderVideoButtons();
+
+        let chosen = matchRequested(availableVideos, requested);
+
+        if (!chosen && requested) {
+            const file = requested.includes(".") ? requested : `${requested}.mp4`;
+            chosen = { file, key: baseKey(file), path: `${VIDEO_FOLDER}/${file}` };
+        }
+
+        if (!chosen && availableVideos.length) {
+            chosen = availableVideos[0];
+        }
+
+        if (!chosen) {
+            chosen = { file: "video.mp4", key: "video", path: "video.mp4" };
+        }
+
+        selectVideo(chosen, false);
+    }
+
+    copyShareBtn.addEventListener("click", async () => {
+        const url = copyShareBtn.dataset.url || window.location.href;
+        try {
+            await navigator.clipboard.writeText(url);
+            copyShareBtn.textContent = "Скопировано!";
+        } catch (_) {
+            copyShareBtn.textContent = url;
+        }
+        setTimeout(() => { copyShareBtn.textContent = "Копировать ссылку"; }, 1800);
+    });
 
     // Эффект печати текста на заставке
     let i = 0;
@@ -113,45 +344,47 @@
         }
     }
     typeText();
+    resolveSourceVideo();
 
-const rotateHint = document.getElementById('rotateHint');
-let waitingForRotate = false;
+    const rotateHint = document.getElementById('rotateHint');
+    let waitingForRotate = false;
 
-function isMobilePortrait() {
-    return window.matchMedia('(max-width: 900px) and (orientation: portrait)').matches;
-}
-
-async function launchAsciiPlayer() {
-    rotateHint.style.display = 'none';
-    intro.style.display = 'none';
-    canvas.style.display = 'block';
-
-    if (canvas.requestFullscreen) {
-        try { await canvas.requestFullscreen(); } catch (e) {}
+    function isMobilePortrait() {
+        return window.matchMedia('(max-width: 900px) and (orientation: portrait)').matches;
     }
 
-    video.play().catch(err => console.error(err));
-    requestAnimationFrame(render);
-}
+    async function launchAsciiPlayer() {
+        rotateHint.style.display = 'none';
+        intro.style.display = 'none';
+        videoPanel.style.display = 'none';
+        canvas.style.display = 'block';
 
-startBtn.addEventListener('click', () => {
-    if (isMobilePortrait()) {
-        waitingForRotate = true;
-        rotateHint.style.display = 'flex';
-        return;
-    }
-    launchAsciiPlayer();
-});
-
-window.addEventListener('orientationchange', () => {
-    if (!waitingForRotate) return;
-    setTimeout(() => {
-        if (!isMobilePortrait()) {
-            waitingForRotate = false;
-            launchAsciiPlayer();
+        if (canvas.requestFullscreen) {
+            try { await canvas.requestFullscreen(); } catch (e) {}
         }
-    }, 250);
-});
+
+        video.play().catch(err => console.error(err));
+        requestAnimationFrame(render);
+    }
+
+    startBtn.addEventListener('click', () => {
+        if (isMobilePortrait()) {
+            waitingForRotate = true;
+            rotateHint.style.display = 'flex';
+            return;
+        }
+        launchAsciiPlayer();
+    });
+
+    window.addEventListener('orientationchange', () => {
+        if (!waitingForRotate) return;
+        setTimeout(() => {
+            if (!isMobilePortrait()) {
+                waitingForRotate = false;
+                launchAsciiPlayer();
+            }
+        }, 250);
+    });
 
     canvas.addEventListener('click', () => {
         if (video.paused) video.play();
@@ -163,7 +396,7 @@ window.addEventListener('orientationchange', () => {
             const aspect = video.videoHeight / video.videoWidth;
             const rows = Math.floor(COLS * aspect * (CHAR_W / CHAR_H));
 
-	if (hiddenCanvas.width !== COLS || hiddenCanvas.height !== rows) {
+            if (hiddenCanvas.width !== COLS || hiddenCanvas.height !== rows) {
                 hiddenCanvas.width = COLS;
                 hiddenCanvas.height = rows;
                 canvas.width = COLS * CHAR_W;
