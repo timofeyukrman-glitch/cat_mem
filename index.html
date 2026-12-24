@@ -443,7 +443,7 @@
                         const sr = Math.min(255, Math.max(0, Math.round(rawLum + (r - rawLum) * SATURATION)));
                         const sg = Math.min(255, Math.max(0, Math.round(rawLum + (g - rawLum) * SATURATION)));
                         const sb = Math.min(255, Math.max(0, Math.round(rawLum + (b - rawLum) * SATURATION)));
-                        ctx.fillStyle = rgb(${sr},${sg},${sb});
+                        ctx.fillStyle = `rgb(${sr},${sg},${sb})`;
                         ctx.fillText(ASCII_CHARS[charIdx], x * CHAR_W, y * CHAR_H);
                     }
                 }
