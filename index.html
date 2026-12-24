@@ -188,10 +188,11 @@
     const hiddenCanvas = document.createElement('canvas');
     const hiddenCtx = hiddenCanvas.getContext('2d', { willReadFrequently: true });
 
-    const ASCII_CHARS = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B$";
-    const COLS = 500;
-    const CHAR_W = 10;
-    const CHAR_H = 16;
+    const isMobile = window.matchMedia('(max-width: 900px)').matches;
+    const ASCII_CHARS = " .:-=+*#%@";
+    const COLS = isMobile ? 220 : 420;
+    const CHAR_W = isMobile ? 7 : 8;
+    const CHAR_H = isMobile ? 11 : 12;
 
     let availableVideos = [];
     let currentVideo = null;
@@ -420,10 +421,10 @@
                         const b = frameData[idx + 2];
 
                         const rawLum = 0.299 * r + 0.587 * g + 0.114 * b;
-                        const brightness = Math.min(255, Math.pow(rawLum / 255, 0.8) * 255);
-                        if (brightness < 8) continue;
-
-                        const charIdx = Math.floor((brightness / 255) * (ASCII_CHARS.length - 1));
+                        const contrastLum = Math.pow(rawLum / 255, 1.15) * 255;
+                            if (contrastLum < 18) continue;
+                        
+                        const charIdx = Math.min(ASCII_CHARS.length - 1, Math.floor((contrastLum / 255) * ASCII_CHARS.length));
                         ctx.fillStyle = `rgb(${r},${g},${b})`;
                         ctx.fillText(ASCII_CHARS[charIdx], x * CHAR_W, y * CHAR_H);
                     }
